@@ -217,14 +217,19 @@ The project model should distinguish a reusable block definition from a
 placed instance. A placed instance can have its own orientation and
 customized colors/geometry.
 
-### 6.2 Quick fill
+### 6.2 Solid-color blocks and apply to all
 
-Provide a quick-fill command that fills the entire quilt layout with one
-selected solid color. Users can change the fill color or clear the fill.
+Provide a solid-block color picker and hex input alongside the quilt
+block library. The selected color is immediately active: clicking a quilt
+position places a solid-color block there, replacing any existing block.
+Keep the selected color active for successive placements; do not require
+a separate "use this color" action.
 
-Quick fill is a solid-color fill, not a command to populate every
-position with a block. Filling all positions with a selected block may
-be considered later.
+Provide an **Apply to all positions** action that replaces every quilt
+position, including occupied positions, with a solid-color block using
+the selected color. Each position remains an independent placed instance.
+This action is undoable. There is no separate background quick-fill
+operation.
 
 ### 6.3 Optional construction features
 
@@ -459,7 +464,7 @@ The underlying data model should remain extensible where practical.
 -   Implement quilt row and column settings.
 -   Implement individual block placement, rotation, mirroring, copy,
     paste, duplicate, and clear.
--   Implement quick solid-color fill.
+-   Implement solid-color block placement and apply-to-all replacement.
 -   Implement optional sashing, cornerstones, and borders.
 -   Implement the integrated block editor workflow.
 
@@ -498,7 +503,8 @@ The initial release is ready for practical use when a user can:
 9.  Place different blocks in individual positions.
 10. Rotate, mirror, copy, duplicate, replace, and clear placed blocks
     independently.
-11. Fill the quilt with a solid color using quick fill.
+11. Place solid-color blocks in selected positions and apply the selected
+    color to every position, replacing existing blocks.
 12. Enable and configure sashing, cornerstones, and borders.
 13. Enter a finished block size and configure seam allowance.
 14. See correct finished and unfinished block and quilt-top dimensions.
