@@ -9,7 +9,15 @@
 <body>
 <div class="app">
 <header class="topbar">
-  <div class="brand"><div class="brand-mark">✳</div><div><h1>Quilt Planner</h1><small>Quilt and Block Studio</small></div></div>
+  <div class="brand">
+    <div class="brand-mark">
+      <img src="./assets/logo.png" alt="Quilt Planner">
+    </div>
+    <div>
+      <h1>Quilt Planner</h1>
+      <small>Quilt and Block Studio</small>
+    </div>
+  </div>
   <div class="top-actions"><span class="status" id="saveStatus">Ready to design</span><button class="btn" id="blockBackToQuiltBtn" style="display:none">← Return to Quilt</button><button class="btn" id="newBlockBtn">＋ New block</button><button class="btn primary" id="saveBlockBtn">Save to My Blocks</button></div>
 </header>
 <nav class="nav"><div class="nav-item clickable active" id="blockNav">Block Designer</div><div class="nav-item clickable" id="quiltNav">Quilt Designer</div></nav>
@@ -26,7 +34,7 @@
   </aside>
 
   <section class="workspace">
-    <div class="workspace-head"><div><div class="eyebrow">Block workspace</div><h2 id="blockTitle">Ohio Star</h2><p id="blockSubtitle">Customize the pieces, colors, and construction grid.</p></div><span class="badge">Editable SVG</span></div>
+    <div class="workspace-head"><div><div class="eyebrow">Block workspace</div><h2 id="blockTitle">Ohio Star</h2><p id="blockSubtitle">Customize the pieces, colors, and construction grid.</p></div></div>
     <div class="toolbar">
       <button class="tool-btn active" data-tool="paint" title="Click a cell to color its piece">▧ Paint</button>
       <button class="tool-btn" data-tool="triDown" title="Split a cell along a diagonal">◩ Triangle ↘</button>
@@ -98,7 +106,6 @@
     <section class="workspace">
       <div class="workspace-head">
         <div><div class="eyebrow">Quilt workspace</div><h2 id="quiltTitle">My Quilt</h2><p id="quiltSubtitle">Select a position, then choose a block from the library.</p></div>
-        <span class="badge" id="quiltSelectionBadge">No position selected</span>
       </div>
       <div class="toolbar">
         <button class="tool-btn" id="quiltRotateBtn" title="Rotate selected placed block">↻ Rotate</button>
@@ -118,7 +125,7 @@
         <svg id="quiltSvg" class="quilt-svg" viewBox="0 0 500 500" role="img" aria-label="Quilt layout preview"></svg>
         <div class="canvas-hint" id="quiltCanvasHint">Click a position to select it</div>
       </div>
-      <div class="workspace-foot"><span id="quiltLayoutCount">0 × 0 layout</span><span id="quiltPlacedCount">0 blocks placed</span><span>Live preview</span></div>
+      <div class="workspace-foot"><span id="quiltLayoutCount">0 × 0 layout</span><span>Live preview</span></div>
     </section>
 
     <aside class="panel right-panel">

@@ -359,7 +359,6 @@ function updateQuiltSelectionNote(){
  $("quiltSubtitle").textContent=quiltSelectedDefinition
   ?`${quiltSelectedDefinition.name} selected · choose a quilt position.`
   :"Select a position, then choose a block from the library.";
- $("quiltSelectionBadge").textContent=quiltSelectedPosition===null?"No position selected":`Position ${Math.floor(quiltSelectedPosition/quilt.cols)+1}.${quiltSelectedPosition%quilt.cols+1}`;
  $("quiltCanvasHint").textContent=quiltSelectedDefinition
   ?`Click a position to place ${quiltSelectedDefinition.name}; drag placed blocks to move them.`
   :quiltSelectedPosition===null
