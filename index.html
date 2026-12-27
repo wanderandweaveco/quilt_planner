@@ -120,6 +120,13 @@
       <div class="toolbar">
         <button class="tool-btn" id="quiltRotateBtn" title="Rotate selected placed block">↻ Rotate</button>
         <button class="tool-btn" id="quiltMirrorBtn" title="Mirror selected placed block">⇋ Mirror</button>
+        <span class="tool-sep"></span>
+        <div class="quilt-color-tools" role="group" aria-label="Colors in selected block">
+          <span class="mini-label">Block colors</span>
+          <div class="quilt-color-swatches" id="quiltInstanceColorSwatches"><span class="empty-note">Select a block</span></div>
+          <input class="quilt-color-picker" type="color" id="quiltInstanceColorPicker" aria-label="Choose replacement color" tabindex="-1" aria-hidden="true">
+        </div>
+        <span class="tool-sep"></span>
         <button class="tool-btn" id="quiltDuplicateBtn">Duplicate</button>
         <button class="tool-btn" id="quiltCopyBtn">Copy</button>
         <button class="tool-btn" id="quiltPasteBtn">Paste</button>

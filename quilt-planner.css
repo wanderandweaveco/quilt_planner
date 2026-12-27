@@ -85,6 +85,11 @@ button{cursor:pointer}
 .tool-btn:hover{background:#fff;border-color:var(--line)}
 .tool-btn.active{background:var(--olive);color:white}
 .tool-sep{height:24px;border-left:1px solid var(--line);margin:0 3px}
+.quilt-color-tools{display:flex;align-items:center;gap:6px}
+.quilt-color-tools .mini-label{white-space:nowrap}
+.quilt-color-swatches{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.quilt-color-swatch{width:22px;height:22px;padding:0;border-radius:6px}
+.quilt-color-picker{position:fixed;inset:auto auto 0 0;width:1px;height:1px;opacity:0;pointer-events:none}
 .canvas-wrap{background:#eee7da;border:1px solid #ded4c2;border-radius:13px;display:grid;place-items:center;flex:1;min-height:390px;padding:22px;position:relative;overflow:hidden}
 #blockSvg{width:min(100%,540px);max-height:100%;height:auto;filter:drop-shadow(0 7px 12px rgba(54,45,31,.12));touch-action:pan-y}
 .canvas-hint{position:absolute;bottom:10px;left:14px;font-size:10px;color:#817b6f}

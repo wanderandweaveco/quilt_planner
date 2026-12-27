@@ -12,7 +12,7 @@ let activeTool = "paint", selectedPiece = null, rectangleStart = null, rectangle
 let pieceDrag = null, pendingSaveMode = null;
 let activeCategory = "All", selectedLibrary = null, currentBlock;
 let quiltCategory = "All", quiltSelectedDefinition = null, quiltSelectedPosition = null;
-let quiltClipboard = null, quiltMode = "block";
+let quiltClipboard = null, quiltMode = "block", quiltColorTarget = null;
 let quiltHistory = [], quiltFuture = [], quiltDrag = null, suppressQuiltClick = false;
 function blankQuilt(){
  return {rows:4,cols:4,positions:Array(16).fill(null),
@@ -449,11 +449,49 @@ function updateQuiltHistoryButtons(){
 }
 function updateQuiltActionButtons(){
  const hasInstance=!!selectedQuiltInstance();
+ renderQuiltInstanceColorSwatches();
  $("quiltRotateBtn").disabled=!hasInstance;$("quiltMirrorBtn").disabled=!hasInstance;
  $("quiltDuplicateBtn").disabled=!hasInstance||!quilt.positions.some((position,index)=>!position&&index!==quiltSelectedPosition);$("quiltCopyBtn").disabled=!hasInstance;
  $("quiltRemoveBtn").disabled=!hasInstance;
  $("quiltPasteBtn").disabled=quiltSelectedPosition===null||!quiltClipboard;
  updateQuiltHistoryButtons();
+}
+function renderQuiltInstanceColorSwatches(){
+ const host=$("quiltInstanceColorSwatches");
+ if(!host)return;
+ host.innerHTML="";
+ const inst=selectedQuiltInstance();
+ const colors=inst?[...new Set(inst.block.pieces.map(p=>p.fill.toLowerCase()))]:[];
+ if(!colors.length){host.innerHTML='<span class="empty-note">Select a block</span>';return;}
+ colors.forEach(color=>{
+  const swatch=document.createElement("button");
+  swatch.type="button";swatch.className="swatch quilt-color-swatch";swatch.style.background=color;
+  swatch.title=`Replace ${color.toUpperCase()} in selected block`;
+  swatch.setAttribute("aria-label",`Replace color ${color.toUpperCase()} in selected block`);
+  swatch.onclick=()=>openQuiltInstanceColorPicker(color);
+  host.appendChild(swatch);
+ });
+}
+function openQuiltInstanceColorPicker(color){
+ if(quiltSelectedPosition===null||!selectedQuiltInstance())return;
+ quiltColorTarget={position:quiltSelectedPosition,color};
+ const picker=$("quiltInstanceColorPicker");
+ picker.value=color;
+ picker.click();
+}
+function applyQuiltInstanceColor(){
+ const target=quiltColorTarget;
+ quiltColorTarget=null;
+ if(!target)return;
+ const color=$("quiltInstanceColorPicker").value.toLowerCase();
+ if(!/^#[0-9a-f]{6}$/i.test(color)||color===target.color)return;
+ const inst=quilt.positions[target.position];
+ if(!inst||!inst.block.pieces.some(piece=>piece.fill.toLowerCase()===target.color))return;
+ recordQuiltChange();
+ inst.block.pieces.forEach(piece=>{
+  if(piece.fill.toLowerCase()===target.color)piece.fill=color;
+ });
+ autosave();renderQuilt();
 }
 function undoQuilt(){
  if(!quiltHistory.length)return;
@@ -879,6 +917,7 @@ function bindQuilt(){
  $("quiltFinishedHeight").onchange=()=>updateBlockMeasurementField("finishedHeight",$("quiltFinishedHeight").value);
  $("quiltSeamAllowance").onchange=()=>updateBlockMeasurementField("seamAllowance",$("quiltSeamAllowance").value);
  $("quiltRotateBtn").onclick=rotateQuiltInstance;$("quiltMirrorBtn").onclick=mirrorQuiltInstance;
+ $("quiltInstanceColorPicker").onchange=applyQuiltInstanceColor;
  $("quiltCopyBtn").onclick=copyQuiltInstance;$("quiltPasteBtn").onclick=pasteQuiltInstance;$("quiltDuplicateBtn").onclick=duplicateQuiltInstance;
  $("quiltRemoveBtn").onclick=removeQuiltInstance;$("quiltClearBtn").onclick=clearQuilt;
  $("quiltUndoBtn").onclick=undoQuilt;$("quiltRedoBtn").onclick=redoQuilt;

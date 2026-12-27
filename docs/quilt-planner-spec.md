@@ -217,6 +217,12 @@ The project model should distinguish a reusable block definition from a
 placed instance. A placed instance can have its own orientation and
 customized colors/geometry.
 
+When a placed block is selected, show its distinct colors as swatches in
+the Quilt Designer toolbar. Choosing a swatch opens a color picker; the
+selected color replaces that color throughout the selected placed
+instance only. This must not change the source block library definition
+or any other placed instance, and the recoloring action must be undoable.
+
 ### 6.2 Solid-color blocks and apply to all
 
 Provide a solid-block color picker and hex input alongside the quilt
