@@ -284,6 +284,10 @@ The application must clearly distinguish: - Finished block size. -
 Unfinished block size. - Finished quilt-top size. - Unfinished quilt-top
 size, including the outer perimeter seam allowance.
 
+Finished block width, height, and seam allowance may also be adjusted
+from the Quilt Designer settings panel; the measurements in both
+workspaces stay synchronized.
+
 ### 7.3 Quilt size reporting
 
 Display: - Overall finished quilt-top width and height. - Overall
@@ -369,11 +373,23 @@ Allow the user to export the current flat quilt design as a PNG image.
 Printing is not required in the initial release. Cloud storage and
 accounts are not required.
 
+### 8.4 Portable block files
+
+Allow users to export the current block and import a previously exported
+block definition as JSON. Block files use the `quilt-planner-block`
+format with a numeric `version` field; version 1 contains a `block`
+object with its dimensions, piece geometry, colors, and block settings.
+Reject malformed files and unsupported versions without replacing the
+current design.
+
 ## 9. Editing history and convenience tools
 
 Include in the initial release: - Undo. - Redo. - Copy. - Paste. -
 Duplicate. - Clear individual block positions. - Reset a customized
 block to its original library design.
+
+The Quilt Designer's **Clear all** action clears all placed blocks and
+disables sashing, cornerstones, and borders.
 
 Provide common keyboard shortcuts where appropriate, including: -
 Ctrl/Cmd+Z: Undo. - Ctrl/Cmd+Shift+Z (and, where conventional,

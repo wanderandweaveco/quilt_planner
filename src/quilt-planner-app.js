@@ -2,6 +2,10 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const STORE_KEY = "quiltPlanner.stage1.blockStudio.v1";
+const PROJECT_FORMAT = "quilt-planner-project";
+const PROJECT_VERSION = 2;
+const BLOCK_FORMAT = "quilt-planner-block";
+const BLOCK_VERSION = 1;
 const RECENT_KEY = "quiltPlanner.recentColors.v1";
 const COLORS = ["#596448","#b9663c","#7d4145","#496579","#d9bd8b","#eee4d2","#263940","#b9a5b0"];
 let activeTool = "paint", selectedPiece = null, rectangleStart = null, rectangleHover = null, history = [], future = [], recent = [];
@@ -26,7 +30,7 @@ const tri = (r,c,rows,cols,fill,which) => {
   return which==="down" ? piece([[x,y],[x+w,y],[x+w,y+h]],fill) : piece([[x,y],[x+w,y+h],[x,y+h]],fill);
 };
 const poly = (pts,fill) => piece(pts,fill);
-function blankBlock(name="Untitled Block",rows=8,cols=8){return {id:uid(),name,rows,cols,finishedSize:"12",seamAllowance:"0.25",rotation:0,mirror:false,pieces:[],source:null};}
+function blankBlock(name="Untitled Block",rows=8,cols=8){return {id:uid(),name,rows,cols,finishedSize:"12",finishedHeight:"12",seamAllowance:"0.25",rotation:0,mirror:false,pieces:[],source:null};}
 function addCell(b,r,c,color){b.pieces.push(cell(r,c,b.rows,b.cols,color));}
 function addTriPair(b,r,c,color1,color2,dir="down"){
  const x=c/b.cols,y=r/b.rows,w=1/b.cols,h=1/b.rows;
@@ -170,7 +174,16 @@ function undo(){if(!history.length)return;future.push(JSON.stringify(currentBloc
 function redo(){if(!future.length)return;history.push(JSON.stringify(currentBlock));restore(future.pop());}
 function updateHistoryButtons(){$("undoBtn").disabled=!history.length;$("redoBtn").disabled=!future.length;}
 function getCustom(){try{return JSON.parse(localStorage.getItem(STORE_KEY)||"{}").custom||[];}catch{return[];}}
-function saveLocal(){try{const data=JSON.parse(localStorage.getItem(STORE_KEY)||"{}");data.current=currentBlock;data.custom=data.custom||[];data.quilt=quilt;localStorage.setItem(STORE_KEY,JSON.stringify(data));$("saveStatus").textContent="Saved in this browser";}catch(e){$("saveStatus").textContent="Browser storage unavailable";}}
+function saveLocal(){
+ try{
+  const data=JSON.parse(localStorage.getItem(STORE_KEY)||"{}");
+  data.format=PROJECT_FORMAT;data.version=PROJECT_VERSION;
+  data.metadata={name:"Quilt Planner Project",savedAt:new Date().toISOString()};
+  data.current=currentBlock;data.custom=data.custom||[];data.quilt=quilt;data.recent=recent;
+  localStorage.setItem(STORE_KEY,JSON.stringify(data));$("saveStatus").textContent="Saved in this browser";
+ }catch(e){$("saveStatus").textContent="Browser storage unavailable";
+ }
+}
 let saveTimer;
 function autosave(){
  if(quiltReturnPosition!==null&&quilt.positions[quiltReturnPosition]){
@@ -300,9 +313,41 @@ function handleCell(r,c){
 function setTool(tool){activeTool=tool;rectangleStart=null;rectangleHover=null;document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===tool));render();}
 function updateMeasurements(){
  const f=parseInches(currentBlock.finishedSize),s=parseInches(currentBlock.seamAllowance);
- if(f===null||s===null||f<=0||s<0){$("unfinishedSize").textContent="Check dimensions";$("finishedReadout").textContent="Enter a valid finished size and seam allowance.";return;}
- $("unfinishedSize").textContent=`${formatInches(f+2*s)}″ unfinished`;
- $("finishedReadout").textContent=`${formatInches(f)}″ finished · ${formatInches(s)}″ seam allowance per edge`;
+ const h=parseInches(currentBlock.finishedHeight||currentBlock.finishedSize);
+ if(f===null||h===null||s===null||f<=0||h<=0||s<0){$("unfinishedSize").textContent="Check dimensions";$("finishedReadout").textContent="Enter valid finished dimensions and seam allowance.";updateQuiltMeasurements();return;}
+ $("unfinishedSize").textContent=`${formatInches(f+2*s)} × ${formatInches(h+2*s)}″ unfinished`;
+ $("finishedReadout").textContent=`${formatInches(f)} × ${formatInches(h)}″ finished · ${formatInches(s)}″ seam allowance per edge`;
+ updateQuiltMeasurements();
+}
+function updateQuiltMeasurements(){
+ const fw=parseInches(currentBlock.finishedSize);
+ const fh=parseInches(currentBlock.finishedHeight||currentBlock.finishedSize);
+ const seam=parseInches(currentBlock.seamAllowance);
+ if(fw===null||fh===null||seam===null||fw<=0||fh<=0||seam<0){
+  $("quiltFinishedSize").textContent="Check block dimensions";
+  $("quiltUnfinishedSize").textContent="Check block dimensions";
+  $("quiltFinishedDetail").textContent="Enter valid finished width, height, and seam allowance.";
+  $("quiltUnfinishedDetail").textContent="";
+  $("quiltBlockSize").textContent="Block size unavailable";
+  $("quiltLayoutDetail").textContent=`${quilt.rows*quilt.cols} positions · ${quilt.positions.filter(Boolean).length} populated`;
+  return;
+ }
+ const sashWidth=quilt.sashing.enabled?quilt.sashing.width:0;
+ const borderWidth=quilt.border.enabled?quilt.border.width:0;
+ const finishedW=quilt.cols*fw+Math.max(0,quilt.cols-1)*sashWidth+borderWidth*2;
+ const finishedH=quilt.rows*fh+Math.max(0,quilt.rows-1)*sashWidth+borderWidth*2;
+ const unfinishedW=finishedW+2*seam,unfinishedH=finishedH+2*seam;
+ $("quiltFinishedSize").textContent=`${formatInches(finishedW)} × ${formatInches(finishedH)} in`;
+ $("quiltUnfinishedSize").textContent=`${formatInches(unfinishedW)} × ${formatInches(unfinishedH)} in`;
+ $("quiltFinishedDetail").textContent=[
+  sashWidth?`${formatInches(sashWidth)} in finished sashing`:"",
+  quilt.cornerstones.enabled?"cornerstones at sashing intersections":"",
+  borderWidth?`${formatInches(borderWidth)} in finished border`:""
+ ].filter(Boolean).join(" · ")||"No sashing or border";
+ $("quiltUnfinishedDetail").textContent=`+ ${formatInches(seam)} in to each outer edge (${formatInches(2*seam)} in total per dimension)`;
+ $("quiltBlockSize").textContent=`${formatInches(fw)} × ${formatInches(fh)} in finished`;
+ $("quiltLayoutDetail").textContent=`${quilt.rows*quilt.cols} positions · ${quilt.positions.filter(Boolean).length} populated`;
+ $("quiltMeasurementNote").textContent=`Finished block: ${formatInches(fw)} × ${formatInches(fh)} in. Unfinished block: ${formatInches(fw+2*seam)} × ${formatInches(fh+2*seam)} in. The outer seam allowance is added once to the finished quilt top.`;
 }
 function parseInches(v){
  if(typeof v==="number")return v;let s=String(v).trim().replace(/″|"/g,"").replace(/½/g," 1/2").replace(/¼/g," 1/4").replace(/¾/g," 3/4").replace(/⅛/g," 1/8").replace(/⅜/g," 3/8").replace(/⅝/g," 5/8").replace(/⅞/g," 7/8").trim();
@@ -312,6 +357,22 @@ function formatInches(n){const whole=Math.floor(n+1e-8),frac=n-whole;const fracs
 function syncFields(){
  $("gridRows").value=currentBlock.rows;$("gridCols").value=currentBlock.cols;$("blockName").value=currentBlock.name;
  $("finishedSize").value=currentBlock.finishedSize;$("seamAllowance").value=currentBlock.seamAllowance;
+ if($("finishedHeight"))$("finishedHeight").value=currentBlock.finishedHeight||currentBlock.finishedSize;
+ syncQuiltDimensionFields();
+}
+function syncQuiltDimensionFields(){
+ if(!$("quiltFinishedWidth"))return;
+ $("quiltFinishedWidth").value=currentBlock.finishedSize;
+ $("quiltFinishedHeight").value=currentBlock.finishedHeight||currentBlock.finishedSize;
+ $("quiltSeamAllowance").value=currentBlock.seamAllowance;
+}
+function updateBlockMeasurementField(field,value){
+ if(currentBlock[field]===value)return;
+ snapshot();currentBlock[field]=value;
+ $("finishedSize").value=currentBlock.finishedSize;
+ $("finishedHeight").value=currentBlock.finishedHeight||currentBlock.finishedSize;
+ $("seamAllowance").value=currentBlock.seamAllowance;
+ syncQuiltDimensionFields();updateMeasurements();autosave();
 }
 function loadPattern(name){const p=patterns.find(p=>p.name===name)||getCustom().find(p=>p.name===name);if(!p)return;const wasCustom=getCustom().some(b=>b.name===name);currentBlock=clone(p);currentBlock.id=wasCustom?p.id||uid():uid();currentBlock.rotation=0;currentBlock.mirror=false;currentBlock.pieces=currentBlock.pieces.map(x=>({...x,id:uid()}));selectedPiece=null;history=[];future=[];selectedLibrary=name;syncFields();render();autosave();}
 function renderLibrary(){
@@ -409,8 +470,9 @@ function placeAtSelectedPosition(){
  autosave();renderQuilt();
 }
 function changeQuiltSize(){
- const r=Math.max(1,Math.min(20,Number($("quiltRows").value)||4));
- const c=Math.max(1,Math.min(20,Number($("quiltCols").value)||4));
+ const r=Number($("quiltRows").value);
+ const c=Number($("quiltCols").value);
+ if(!Number.isInteger(r)||!Number.isInteger(c)||r<1||r>20||c<1||c>20){$("quiltRows").value=quilt.rows;$("quiltCols").value=quilt.cols;return;}
  if(r===quilt.rows&&c===quilt.cols)return;
  const next=Array(r*c).fill(null);
  for(let rr=0;rr<Math.min(r,quilt.rows);rr++)for(let cc=0;cc<Math.min(c,quilt.cols);cc++)next[rr*c+cc]=quilt.positions[rr*quilt.cols+cc];
@@ -433,7 +495,15 @@ function duplicateQuiltInstance(){
  quiltClipboard=clone(inst);quiltSelectedPosition=destination;pasteQuiltInstance();
 }
 function removeQuiltInstance(){if(!selectedQuiltInstance())return;recordQuiltChange();quilt.positions[quiltSelectedPosition]=null;autosave();renderQuilt();}
-function clearQuilt(){if(!quilt.positions.some(Boolean))return;if(!confirm("Clear every placed block from the quilt?"))return;recordQuiltChange();quilt.positions=Array(quilt.rows*quilt.cols).fill(null);autosave();renderQuilt();}
+function clearQuilt(){
+ const hasContent=quilt.positions.some(Boolean)||quilt.sashing.enabled||quilt.cornerstones.enabled||quilt.border.enabled;
+ if(!hasContent)return;
+ if(!confirm("Clear every placed block and turn off sashing, cornerstones, and borders?"))return;
+ recordQuiltChange();
+ quilt.positions=Array(quilt.rows*quilt.cols).fill(null);
+ quilt.sashing.enabled=false;quilt.cornerstones.enabled=false;quilt.border.enabled=false;
+ syncQuiltConstructionFields();autosave();renderQuilt();
+}
 function editPlacedInstance(){
  const inst=selectedQuiltInstance();if(!inst)return;
  recordQuiltChange();
@@ -575,8 +645,10 @@ function renderQuilt(){
  }
  $("quiltRows").value=quilt.rows;$("quiltCols").value=quilt.cols;
  $("quiltLayoutCount").textContent=`${quilt.rows} × ${quilt.cols} layout`;
- $("quiltPlacedCount").textContent=`${quilt.positions.filter(Boolean).length} block${quilt.positions.filter(Boolean).length===1?"":"s"} placed`;
+ const placedCount=$("quiltPlacedCount");
+ if(placedCount)placedCount.textContent=`${quilt.positions.filter(Boolean).length} block${quilt.positions.filter(Boolean).length===1?"":"s"} placed`;
  updateQuiltSelectionNote();
+ updateQuiltMeasurements();
 }
 function saveCurrentBlock(){
  pendingSaveMode=null;
@@ -617,8 +689,122 @@ function beginSaveAsNew(){
  $("saveNameInput").focus();$("saveNameInput").select();
 }
 function downloadBlock(){
- const data={format:"quilt-planner-block",version:1,block:clone(currentBlock)};
+ const data={format:BLOCK_FORMAT,version:BLOCK_VERSION,block:clone(currentBlock)};
  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=(currentBlock.name||"quilt-block").toLowerCase().replace(/[^a-z0-9]+/g,"-")+".json";a.click();URL.revokeObjectURL(url);
+}
+function validateBlockDefinition(data){
+ if(!data||data.format!==BLOCK_FORMAT||data.version!==BLOCK_VERSION)throw new Error(`Unsupported block file. Expected ${BLOCK_FORMAT} version ${BLOCK_VERSION}.`);
+ const block=data.block;
+ if(!block||typeof block!=="object"||!Number.isInteger(block.rows)||!Number.isInteger(block.cols)||block.rows<1||block.rows>24||block.cols<1||block.cols>24||!Array.isArray(block.pieces))throw new Error("The block file contains invalid block dimensions or pieces.");
+ for(const part of block.pieces){
+  if(!part||!Array.isArray(part.points)||part.points.length<3||!/^#[0-9a-f]{6}$/i.test(part.fill)||part.points.some(point=>!Array.isArray(point)||point.length!==2||!point.every(Number.isFinite)||point.some(value=>value<0||value>1)))throw new Error("The block file contains invalid piece geometry or color.");
+ }
+ return block;
+}
+function importBlockFile(event){
+ const file=event.target.files&&event.target.files[0];if(!file)return;
+ const reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   const imported=validateBlockDefinition(JSON.parse(String(reader.result)));
+   currentBlock=clone(imported);
+   currentBlock.id=uid();currentBlock.source=null;
+   if(!currentBlock.finishedSize)currentBlock.finishedSize="12";
+   if(!currentBlock.finishedHeight)currentBlock.finishedHeight=currentBlock.finishedSize;
+   if(!currentBlock.seamAllowance)currentBlock.seamAllowance="0.25";
+   selectedPiece=null;selectedLibrary=null;history=[];future=[];
+   syncFields();render();autosave();$("saveStatus").textContent="Block imported";
+  }catch(error){alert(error.message||"Could not import this block.");}
+  finally{event.target.value="";}
+ };
+ reader.onerror=()=>{alert("Could not read the selected block file.");event.target.value="";};
+ reader.readAsText(file);
+}
+function downloadProject(){
+ const blockDefinitions=getCustom().map(block=>clone(block));
+ if(currentBlock&&!blockDefinitions.some(block=>block.id===currentBlock.id))blockDefinitions.push(clone(currentBlock));
+ const data={
+  format:PROJECT_FORMAT,
+  version:PROJECT_VERSION,
+  metadata:{name:"Quilt Planner Project",createdAt:new Date().toISOString()},
+  project:{name:"My Quilt"},
+  current:clone(currentBlock),
+  custom:getCustom(),
+  blockDefinitions,
+  quilt:clone(quilt),
+  colors:{palette:COLORS,recent:recent},
+  recent:recent
+ };
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;a.download="quilt-project-v2.json";a.click();
+ URL.revokeObjectURL(url);$("saveStatus").textContent="Project downloaded";
+}
+function validateProjectData(data){
+ if(!data||typeof data!=="object")throw new Error("The selected file is not a Quilt Planner project.");
+ if(data.format!==PROJECT_FORMAT)throw new Error("The selected file is not a supported Quilt Planner JSON project.");
+ if(data.version!==PROJECT_VERSION)throw new Error(`Unsupported project format version: ${String(data.version)}. This app supports version ${PROJECT_VERSION}.`);
+ if(!data.current||typeof data.current!== "object")throw new Error("The project is missing its current block.");
+ if(!Number.isInteger(data.current.rows)||!Number.isInteger(data.current.cols)||data.current.rows<1||data.current.cols<1||data.current.rows>24||data.current.cols>24||!Array.isArray(data.current.pieces))throw new Error("The project contains an invalid block definition.");
+ for(const block of data.custom||[]){
+  if(!block||typeof block!=="object"||!Number.isInteger(block.rows)||!Number.isInteger(block.cols)||!Array.isArray(block.pieces))throw new Error("The project contains invalid saved block data.");
+ }
+ if(!data.quilt||typeof data.quilt!== "object")throw new Error("The project is missing quilt settings.");
+ if(!Number.isInteger(data.quilt.rows)||!Number.isInteger(data.quilt.cols)||data.quilt.rows<1||data.quilt.cols<1||data.quilt.rows>20||data.quilt.cols>20)throw new Error("The project has invalid quilt row or column settings.");
+ if(!Array.isArray(data.quilt.positions)||data.quilt.positions.length!==data.quilt.rows*data.quilt.cols)throw new Error("The project has an invalid quilt layout.");
+ if(!Array.isArray(data.custom))throw new Error("The project has invalid saved block data.");
+ for(const position of data.quilt.positions){
+  if(position!==null){
+   if(typeof position!=="object"||!position.block||typeof position.block!=="object"||!Array.isArray(position.block.pieces))throw new Error("The project contains an invalid placed block.");
+  }
+ }
+ return true;
+}
+function openProjectFile(event){
+ const file=event.target.files&&event.target.files[0];if(!file)return;
+ const reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   const data=JSON.parse(String(reader.result));validateProjectData(data);
+   currentBlock=clone(data.current);
+   if(!currentBlock.finishedHeight)currentBlock.finishedHeight=currentBlock.finishedSize||"12";
+   quilt={...blankQuilt(),...clone(data.quilt),
+    positions:Array(data.quilt.rows*data.quilt.cols).fill(null),
+    sashing:{...blankQuilt().sashing,...(data.quilt.sashing||{})},
+    cornerstones:{...blankQuilt().cornerstones,...(data.quilt.cornerstones||{})},
+    border:{...blankQuilt().border,...(data.quilt.border||{})}};
+   (data.quilt.positions||[]).slice(0,quilt.positions.length).forEach((position,index)=>{if(position&&typeof position==="object")quilt.positions[index]=position;});
+   recent=Array.isArray(data.recent)?data.recent.filter(color=>/^#[0-9a-f]{6}$/i.test(color)).slice(0,12):[];
+   const stored={format:PROJECT_FORMAT,version:PROJECT_VERSION,metadata:data.metadata||{},current:currentBlock,custom:data.custom,quilt,blockDefinitions:data.blockDefinitions||[],recent};
+   localStorage.setItem(STORE_KEY,JSON.stringify(stored));
+   selectedPiece=null;history=[];future=[];quiltHistory=[];quiltFuture=[];quiltSelectedPosition=null;
+   syncFields();syncQuiltConstructionFields();render();renderQuilt();renderCustomList();renderQuiltLibrary();saveLocal();
+   $("saveStatus").textContent="Project opened";
+  }catch(error){alert(error.message||"Could not open this project.");}
+  finally{event.target.value="";}
+ };
+ reader.onerror=()=>{alert("Could not read the selected project file.");event.target.value="";};
+ reader.readAsText(file);
+}
+function exportQuiltPng(){
+ const svg=$("quiltSvg");if(!svg)return;
+ const copy=svg.cloneNode(true);copy.setAttribute("xmlns","http://www.w3.org/2000/svg");copy.setAttribute("width","1600");copy.setAttribute("height","1600");
+ const source=new XMLSerializer().serializeToString(copy);
+ const blob=new Blob([source],{type:"image/svg+xml;charset=utf-8"});
+ const url=URL.createObjectURL(blob);
+ const image=new Image();
+ image.onload=()=>{
+  const canvas=document.createElement("canvas");canvas.width=1600;canvas.height=1600;
+  const context=canvas.getContext("2d");context.fillStyle="#fffdf8";context.fillRect(0,0,1600,1600);context.drawImage(image,0,0,1600,1600);
+  URL.revokeObjectURL(url);
+  canvas.toBlob(png=>{
+   if(!png){alert("Could not create the PNG image.");return;}
+   const pngUrl=URL.createObjectURL(png);const a=document.createElement("a");a.href=pngUrl;a.download="quilt-design.png";a.click();URL.revokeObjectURL(pngUrl);$("saveStatus").textContent="PNG exported";
+  },"image/png");
+ };
+ image.onerror=()=>{URL.revokeObjectURL(url);alert("Could not export the quilt as PNG.");};
+ image.src=url;
 }
 function newBlock(){currentBlock=blankBlock("Untitled Block",8,8);selectedPiece=null;selectedLibrary=null;history=[];future=[];syncFields();render();autosave();}
 function resetPattern(){if(!currentBlock.source){if(!confirm("Clear this original block and start over?"))return;newBlock();return;}loadPattern(currentBlock.source);}
@@ -664,6 +850,7 @@ function switchWorkspace(mode){
  quiltMode=mode;
  const blockMode=mode==="block";
  $("blockWorkspace").hidden=!blockMode;$("quiltWorkspace").hidden=blockMode;
+ $("blockHeaderActions").hidden=!blockMode;$("quiltHeaderActions").hidden=blockMode;
  $("blockNav").classList.toggle("active",blockMode);$("quiltNav").classList.toggle("active",!blockMode);
  if(!blockMode){renderQuiltLibrary();renderQuiltCategories();renderQuilt();}
 }
@@ -671,11 +858,22 @@ function bindQuilt(){
  $("blockNav").onclick=()=>switchWorkspace("block");
  $("quiltNav").onclick=()=>switchWorkspace("quilt");
  $("quiltLibrarySearch").oninput=renderQuiltLibrary;
+ const updateQuiltSizeWhileTyping=()=>{
+  const rows=Number($("quiltRows").value),cols=Number($("quiltCols").value);
+  if(Number.isInteger(rows)&&rows>=1&&rows<=20&&Number.isInteger(cols)&&cols>=1&&cols<=20)changeQuiltSize();
+ };
+ $("quiltRows").oninput=updateQuiltSizeWhileTyping;$("quiltCols").oninput=updateQuiltSizeWhileTyping;
  $("quiltRows").onchange=changeQuiltSize;$("quiltCols").onchange=changeQuiltSize;
+ $("quiltFinishedWidth").onchange=()=>updateBlockMeasurementField("finishedSize",$("quiltFinishedWidth").value);
+ $("quiltFinishedHeight").onchange=()=>updateBlockMeasurementField("finishedHeight",$("quiltFinishedHeight").value);
+ $("quiltSeamAllowance").onchange=()=>updateBlockMeasurementField("seamAllowance",$("quiltSeamAllowance").value);
  $("quiltRotateBtn").onclick=rotateQuiltInstance;$("quiltMirrorBtn").onclick=mirrorQuiltInstance;
  $("quiltCopyBtn").onclick=copyQuiltInstance;$("quiltPasteBtn").onclick=pasteQuiltInstance;$("quiltDuplicateBtn").onclick=duplicateQuiltInstance;
  $("quiltRemoveBtn").onclick=removeQuiltInstance;$("quiltClearBtn").onclick=clearQuilt;$("editPlacedBtn").onclick=editPlacedInstance;
  $("quiltUndoBtn").onclick=undoQuilt;$("quiltRedoBtn").onclick=redoQuilt;
+ $("downloadProjectBtn").onclick=downloadProject;$("openProjectBtn").onclick=()=>$("projectFileInput").click();
+ $("projectFileInput").onchange=openProjectFile;$("exportPngBtn").onclick=exportQuiltPng;
+ $("importBlockBtn").onclick=()=>$("blockFileInput").click();$("blockFileInput").onchange=importBlockFile;
  $("quiltSvg").addEventListener("pointermove",moveQuiltBlockDrag);
  $("quiltSvg").addEventListener("pointerup",endQuiltBlockDrag);
  $("quiltSvg").addEventListener("pointercancel",endQuiltBlockDrag);
@@ -687,12 +885,12 @@ function bindQuilt(){
  ["sashingEnabled","cornerstonesEnabled","borderEnabled"].forEach(id=>$(id).onchange=syncQuiltConstruction);
  ["sashingWidth","sashingColor","cornerstoneWidth","cornerstoneColor","borderWidth","borderColor"].forEach(id=>$(id).onchange=syncQuiltConstruction);
 }
-function syncQuiltConstruction(){
+function syncQuiltConstruction(event){
  recordQuiltChange();
  quilt.sashing.enabled=$("sashingEnabled").checked;
  quilt.cornerstones.enabled=$("cornerstonesEnabled").checked;
- if(quilt.cornerstones.enabled)quilt.sashing.enabled=true;
- if(!quilt.sashing.enabled)quilt.cornerstones.enabled=false;
+ if(event?.target?.id==="sashingEnabled"&&!quilt.sashing.enabled)quilt.cornerstones.enabled=false;
+ else if(quilt.cornerstones.enabled)quilt.sashing.enabled=true;
  $("sashingEnabled").checked=quilt.sashing.enabled;$("cornerstonesEnabled").checked=quilt.cornerstones.enabled;
  quilt.sashing.width=Math.max(0,Math.min(12,Number($("sashingWidth").value)||0));$("sashingWidth").value=quilt.sashing.width;quilt.sashing.color=$("sashingColor").value;
  quilt.cornerstones.width=Math.max(0,Math.min(12,Number($("cornerstoneWidth").value)||0));$("cornerstoneWidth").value=quilt.cornerstones.width;quilt.cornerstones.color=$("cornerstoneColor").value;
@@ -709,9 +907,10 @@ function bind(){
  $("rotateBtn").onclick=rotate;$("mirrorBtn").onclick=mirror;$("undoBtn").onclick=undo;$("redoBtn").onclick=redo;
  $("duplicateBtn").onclick=duplicateSelectedPiece;$("pasteBtn").onclick=pasteSelectedPiece;
  $("gridRows").onchange=changeGrid;$("gridCols").onchange=changeGrid;
- $("blockName").onchange=()=>{currentBlock.name=$("blockName").value.trim()||"Untitled Block";render();autosave();};
- $("finishedSize").onchange=()=>{currentBlock.finishedSize=$("finishedSize").value;updateMeasurements();autosave();};
- $("seamAllowance").onchange=()=>{currentBlock.seamAllowance=$("seamAllowance").value;updateMeasurements();autosave();};
+ $("blockName").onchange=()=>{const name=$("blockName").value.trim()||"Untitled Block";if(name===currentBlock.name)return;snapshot();currentBlock.name=name;render();autosave();};
+ $("finishedSize").onchange=()=>updateBlockMeasurementField("finishedSize",$("finishedSize").value);
+ $("finishedHeight").onchange=()=>updateBlockMeasurementField("finishedHeight",$("finishedHeight").value);
+ $("seamAllowance").onchange=()=>updateBlockMeasurementField("seamAllowance",$("seamAllowance").value);
  $("colorPicker").oninput=()=>{const c=$("colorPicker").value;$("hexInput").value=c.toUpperCase();applyColor(c);};
  $("hexInput").onchange=()=>{const c=$("hexInput").value.trim();if(/^#[0-9a-f]{6}$/i.test(c))applyColor(c);else setColorInput($("colorPicker").value);};
  $("saveBlockBtn").onclick=saveCurrentBlock;$("saveBlockBtn2").onclick=saveCurrentBlock;$("confirmSave").onclick=confirmSave;$("cancelSave").onclick=()=>$("nameModal").classList.remove("show");
@@ -734,6 +933,7 @@ function bind(){
 }
 function init(){
  recent=getRecent();currentBlock=loadSaved();if(!currentBlock.rows)currentBlock=clone(patterns[0]);
+ if(!currentBlock.finishedHeight)currentBlock.finishedHeight=currentBlock.finishedSize||"12";
  try{const storedQuilt=JSON.parse(localStorage.getItem(STORE_KEY)||"{}").quilt;if(storedQuilt&&storedQuilt.rows&&storedQuilt.cols){const saved={...storedQuilt};delete saved.fill;const normalized=blankQuilt();quilt={...normalized,...saved,positions:Array(saved.rows*saved.cols).fill(null),sashing:{...normalized.sashing,...saved.sashing},cornerstones:{...normalized.cornerstones,...saved.cornerstones},border:{...normalized.border,...saved.border}};(saved.positions||[]).slice(0,quilt.positions.length).forEach((v,i)=>quilt.positions[i]=v);}}catch{}
  quiltSelectedDefinition=solidColorBlock($("solidBlockColor").value);
  syncFields();renderCategories();bind();bindQuilt();syncQuiltConstructionFields();renderQuiltCategories();renderQuiltLibrary();renderQuilt();render();setColorInput(currentBlock.pieces[0]?.fill||COLORS[0]);updateHistoryButtons();

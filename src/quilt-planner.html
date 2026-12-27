@@ -18,8 +18,14 @@
       <small>Quilt and Block Studio</small>
     </div>
   </div>
-  <div class="top-actions"><span class="status" id="saveStatus">Ready to design</span><button class="btn" id="blockBackToQuiltBtn" style="display:none">← Return to Quilt</button><button class="btn" id="newBlockBtn">＋ New block</button><button class="btn primary" id="saveBlockBtn">Save to My Blocks</button></div>
+  <div class="top-actions">
+    <span class="status" id="saveStatus">Ready to design</span>
+    <div class="header-actions" id="blockHeaderActions"><button class="btn" id="blockBackToQuiltBtn" style="display:none">← Return to Quilt</button><button class="btn" id="newBlockBtn">＋ New block</button><button class="btn primary" id="saveBlockBtn">Save to My Blocks</button></div>
+    <div class="header-actions" id="quiltHeaderActions" hidden><button class="btn" id="openProjectBtn">Open project</button><button class="btn" id="downloadProjectBtn">Download project</button><button class="btn" id="exportPngBtn">Export PNG</button></div>
+  </div>
 </header>
+<input type="file" id="projectFileInput" accept=".json,application/json" hidden>
+<input type="file" id="blockFileInput" accept=".json,application/json" hidden>
 <nav class="nav"><div class="nav-item clickable active" id="blockNav">Block Designer</div><div class="nav-item clickable" id="quiltNav">Quilt Designer</div></nav>
 <main class="main" id="blockWorkspace">
   <aside class="panel library-panel">
@@ -64,7 +70,8 @@
         <div class="field"><label for="gridRows">GRID ROWS</label><input id="gridRows" type="number" min="1" max="24" value="8"></div>
         <div class="field"><label for="gridCols">GRID COLUMNS</label><input id="gridCols" type="number" min="1" max="24" value="8"></div>
         <div class="field full"><label for="blockName">BLOCK NAME</label><input id="blockName" type="text" value="Ohio Star" maxlength="48"></div>
-        <div class="field"><label for="finishedSize">FINISHED SIZE (IN)</label><input id="finishedSize" type="text" value="12"></div>
+        <div class="field"><label for="finishedSize">FINISHED WIDTH (IN)</label><input id="finishedSize" type="text" value="12"></div>
+        <div class="field"><label for="finishedHeight">FINISHED HEIGHT (IN)</label><input id="finishedHeight" type="text" value="12"></div>
         <div class="field"><label for="seamAllowance">SEAM ALLOWANCE (IN)</label><input id="seamAllowance" type="text" value="0.25"></div>
       </div>
       <div class="measure-card"><div class="eyebrow">Calculated size</div><strong id="unfinishedSize">12½″ unfinished</strong><small id="finishedReadout">12″ finished · ¼″ seam allowance per edge</small></div>
@@ -81,6 +88,7 @@
       <div><div class="eyebrow">Block actions</div><h3>Save and reuse</h3></div>
       <button class="btn primary" id="saveBlockBtn2">Save this block to My Blocks</button>
       <button class="btn" id="downloadBlockBtn">Download block definition (.json)</button>
+      <button class="btn" id="importBlockBtn">Import block definition (.json)</button>
       <div class="notice">Your saved blocks and current work stay in this browser. Download definitions to keep a portable backup.</div>
     </section>
   </aside>
@@ -134,7 +142,17 @@
         <div class="field-grid">
           <div class="field"><label for="quiltRows">ROWS</label><input id="quiltRows" type="number" min="1" max="20" value="4"></div>
           <div class="field"><label for="quiltCols">COLUMNS</label><input id="quiltCols" type="number" min="1" max="20" value="4"></div>
+          <div class="field"><label for="quiltFinishedWidth">BLOCK FINISHED WIDTH (IN)</label><input id="quiltFinishedWidth" type="text" value="12"></div>
+          <div class="field"><label for="quiltFinishedHeight">BLOCK FINISHED HEIGHT (IN)</label><input id="quiltFinishedHeight" type="text" value="12"></div>
+          <div class="field full"><label for="quiltSeamAllowance">SEAM ALLOWANCE (IN)</label><input id="quiltSeamAllowance" type="text" value="0.25"></div>
         </div>
+      </section>
+      <section>
+        <div><div class="eyebrow">Measurements</div><h3>Quilt size</h3></div>
+        <div class="measure-card"><div class="eyebrow">Finished quilt top</div><strong id="quiltFinishedSize">48 × 48 in</strong><small id="quiltFinishedDetail">No sashing or border</small></div>
+        <div class="measure-card"><div class="eyebrow">Unfinished quilt top</div><strong id="quiltUnfinishedSize">49 × 49 in</strong><small id="quiltUnfinishedDetail">Includes outer perimeter seam allowance</small></div>
+        <div class="measure-card"><div class="eyebrow">Block and layout</div><strong id="quiltBlockSize">12 × 12 in finished</strong><small id="quiltLayoutDetail">16 positions · 0 populated</small></div>
+        <small class="measurement-note" id="quiltMeasurementNote">Finished dimensions use the block and construction widths. Unfinished dimensions add only the outer perimeter seam allowance.</small>
       </section>
       <section>
         <div><div class="eyebrow">Construction</div><h3>Sashing and border</h3></div>
@@ -147,7 +165,7 @@
       </section>
     </aside>
   </main>
-<footer class="footer"><span>Quilt Planner · A local-first quilting tool</span><span>Phase 2 · Quilt assembly</span></footer>
+<footer class="footer"><span>Quilt Planner · A local-first quilting tool</span><span>Phase 3 · Measurements and project handling</span></footer>
 </div>
 
 <div class="modal-backdrop" id="nameModal">
