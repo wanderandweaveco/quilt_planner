@@ -10,7 +10,7 @@ const RECENT_KEY = "quiltPlanner.recentColors.v1";
 const COLORS = ["#596448","#b9663c","#7d4145","#496579","#d9bd8b","#eee4d2","#263940","#b9a5b0"];
 let activeTool = "paint", selectedPiece = null, rectangleStart = null, rectangleHover = null, history = [], future = [], recent = [];
 let pieceDrag = null, pendingSaveMode = null;
-let activeCategory = "All", selectedLibrary = "Ohio Star", currentBlock;
+let activeCategory = "All", selectedLibrary = null, currentBlock;
 let quiltCategory = "All", quiltSelectedDefinition = null, quiltSelectedPosition = null;
 let quiltClipboard = null, quiltMode = "block";
 let quiltHistory = [], quiltFuture = [], quiltDrag = null, suppressQuiltClick = false;
@@ -208,7 +208,7 @@ let saveTimer;
 function autosave(){
  clearTimeout(saveTimer);$("saveStatus").textContent="Saving…";saveTimer=setTimeout(saveLocal,220);
 }
-function loadSaved(){try{const data=JSON.parse(localStorage.getItem(STORE_KEY)||"{}");if(data.current)return data.current;}catch{}return clone(patterns.find(p=>p.name==="Ohio Star"));}
+function loadSaved(){try{const data=JSON.parse(localStorage.getItem(STORE_KEY)||"{}");if(data.current)return data.current;}catch{}return blankBlock("Untitled Block",8,8);}
 function getRecent(){try{return JSON.parse(localStorage.getItem(RECENT_KEY)||"[]");}catch{return[];}}
 function useColor(color){if(!/^#[0-9a-f]{6}$/i.test(color))return;recent=[color.toLowerCase(),...recent.filter(c=>c.toLowerCase()!==color.toLowerCase())].slice(0,12);try{localStorage.setItem(RECENT_KEY,JSON.stringify(recent));}catch{}renderColors();}
 function uniqueColors(){return [...new Set(currentBlock.pieces.map(p=>p.fill.toLowerCase()))];}
@@ -970,7 +970,7 @@ window.QuiltPlannerAPI=Object.freeze({
 });
 function init(){
  probeBrowserStorage();
- recent=getRecent();currentBlock=loadSaved();if(!currentBlock.rows)currentBlock=clone(patterns[0]);
+ recent=getRecent();currentBlock=loadSaved();if(!currentBlock.rows)currentBlock=blankBlock("Untitled Block",8,8);
  if(!currentBlock.finishedHeight)currentBlock.finishedHeight=currentBlock.finishedSize||"12";
  try{const storedQuilt=JSON.parse(localStorage.getItem(STORE_KEY)||"{}").quilt;if(storedQuilt&&storedQuilt.rows&&storedQuilt.cols){const saved={...storedQuilt};delete saved.fill;const normalized=blankQuilt();quilt={...normalized,...saved,positions:Array(saved.rows*saved.cols).fill(null),sashing:{...normalized.sashing,...saved.sashing},cornerstones:{...normalized.cornerstones,...saved.cornerstones},border:{...normalized.border,...saved.border}};(saved.positions||[]).slice(0,quilt.positions.length).forEach((v,i)=>quilt.positions[i]=v);}}catch{}
  quiltSelectedDefinition=solidColorBlock($("solidBlockColor").value);
