@@ -482,7 +482,6 @@ The underlying data model should remain extensible where practical.
     paste, duplicate, and clear.
 -   Implement solid-color block placement and apply-to-all replacement.
 -   Implement optional sashing, cornerstones, and borders.
--   Implement the integrated block editor workflow.
 
 ### Phase 3 --- Measurements and project handling
 

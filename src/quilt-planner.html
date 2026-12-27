@@ -20,7 +20,7 @@
   </div>
   <div class="top-actions">
     <span class="status" id="saveStatus">Ready to design</span>
-    <div class="header-actions" id="blockHeaderActions"><button class="btn" id="blockBackToQuiltBtn" style="display:none">← Return to Quilt</button><button class="btn" id="newBlockBtn">＋ New block</button><button class="btn primary" id="saveBlockBtn">Save to My Blocks</button></div>
+    <div class="header-actions" id="blockHeaderActions"><button class="btn" id="newBlockBtn">＋ New block</button><button class="btn primary" id="saveBlockBtn">Save to My Blocks</button></div>
     <div class="header-actions" id="quiltHeaderActions" hidden><button class="btn" id="openProjectBtn">Open project</button><button class="btn" id="downloadProjectBtn">Download project</button><button class="btn" id="exportPngBtn">Export PNG</button></div>
   </div>
 </header>
@@ -102,7 +102,9 @@
         <div class="eyebrow">Solid-color blocks</div>
         <div class="solid-block-picker"><input id="solidBlockColor" type="color" value="#596448" aria-label="Solid block color"><input id="solidBlockHex" class="hex-input" value="#596448" aria-label="Solid block hex color"></div>
         <button class="btn primary" id="applySolidToAllBtn">Apply to all positions</button>
-        <small>Pick a color, then click positions to place or replace solid blocks. Apply to all replaces every position, including occupied ones.</small>
+        <div>
+          <small>Pick a color, then click positions to place or replace solid blocks. Apply to all replaces every position, including occupied ones.</small>
+        </div>
       </div>
       <div class="library-grid" id="quiltLibraryGrid"></div>
       <div style="border-top:1px solid var(--line);padding-top:12px">
@@ -126,8 +128,6 @@
         <span class="tool-sep"></span>
         <button class="tool-btn" id="quiltUndoBtn" title="Undo quilt change (Ctrl/Cmd+Z)">↶ Undo</button>
         <button class="tool-btn" id="quiltRedoBtn" title="Redo quilt change (Ctrl/Cmd+Shift+Z)">↷ Redo</button>
-        <button class="tool-btn" id="editPlacedBtn">Edit in Block Designer</button>
-        <button class="tool-btn" id="backToBlockBtn" style="display:none">Return to Quilt Designer</button>
       </div>
       <div class="canvas-wrap">
         <svg id="quiltSvg" class="quilt-svg" viewBox="0 0 500 500" role="img" aria-label="Quilt layout preview"></svg>
