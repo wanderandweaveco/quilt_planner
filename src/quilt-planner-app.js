@@ -287,7 +287,7 @@ function renderRectanglePreview(){
 function render(){
  renderSvg($("blockSvg"),currentBlock,true);
  $("blockTitle").textContent=currentBlock.name;$("blockSubtitle").textContent=currentBlock.source?`Based on ${currentBlock.source} · Customize the pieces, colors, and construction grid.`:"Original block · Build with the grid tools and save it to My Blocks.";
- $("pieceCount").textContent=`${currentBlock.pieces.length} pieces`;$("gridSummary").textContent=`${currentBlock.rows} × ${currentBlock.cols} construction grid`;
+ $("gridSummary").textContent=`${currentBlock.rows} × ${currentBlock.cols} construction grid`;
  $("canvasHint").textContent=activeTool==="rect"?(rectangleStart?"Click the opposite corner cell to finish your rectangle":"Click one corner cell, then the opposite corner"):activeTool==="paint"?"Select a piece to recolor it · Click a cell to paint":"Click a grid cell to add a geometric subdivision";
  renderColors();updateMeasurements();renderLibrary();renderCustomList();
 }
