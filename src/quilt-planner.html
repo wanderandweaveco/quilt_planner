@@ -19,14 +19,14 @@
     </div>
   </div>
   <div class="top-actions">
-    <span class="status" id="saveStatus">Ready to design</span>
+    <span class="status" id="saveStatus" role="status" aria-live="polite">Ready to design</span>
     <div class="header-actions" id="blockHeaderActions"><button class="btn" id="newBlockBtn">＋ New block</button><button class="btn primary" id="saveBlockBtn">Save to My Blocks</button></div>
     <div class="header-actions" id="quiltHeaderActions" hidden><button class="btn" id="openProjectBtn">Open project</button><button class="btn" id="downloadProjectBtn">Download project</button><button class="btn" id="exportPngBtn">Export PNG</button></div>
   </div>
 </header>
 <input type="file" id="projectFileInput" accept=".json,application/json" hidden>
 <input type="file" id="blockFileInput" accept=".json,application/json" hidden>
-<nav class="nav"><div class="nav-item clickable active" id="blockNav">Block Designer</div><div class="nav-item clickable" id="quiltNav">Quilt Designer</div></nav>
+<nav class="nav" aria-label="Design workspace"><button type="button" class="nav-item clickable active" id="blockNav" aria-pressed="true">Block Designer</button><button type="button" class="nav-item clickable" id="quiltNav" aria-pressed="false">Quilt Designer</button></nav>
 <main class="main" id="blockWorkspace">
   <aside class="panel library-panel">
     <div><div class="eyebrow">Start with a pattern</div><h2>Block Library</h2></div>
@@ -167,8 +167,8 @@
   </main>
 </div>
 
-<div class="modal-backdrop" id="nameModal">
-  <div class="modal"><h2 id="saveModalTitle">Save your block</h2><p id="saveModalText">Give this block a name for your personal collection.</p><input id="saveNameInput" maxlength="48" placeholder="e.g. Grandma's Star"><div class="action-row"><button class="btn" id="cancelSave">Cancel</button><button class="btn primary" id="confirmSave">Save block</button><button class="btn primary" id="overwriteSave" style="display:none">Overwrite existing block</button><button class="btn accent" id="saveAsNew" style="display:none">Save as a new block</button></div></div>
+<div class="modal-backdrop" id="nameModal" role="dialog" aria-modal="true" aria-labelledby="saveModalTitle" aria-describedby="saveModalText">
+  <div class="modal"><h2 id="saveModalTitle">Save your block</h2><p id="saveModalText">Give this block a name for your personal collection.</p><input id="saveNameInput" maxlength="48" aria-label="Block name" placeholder="e.g. Grandma's Star"><div class="action-row"><button class="btn" id="cancelSave">Cancel</button><button class="btn primary" id="confirmSave">Save block</button><button class="btn primary" id="overwriteSave" style="display:none">Overwrite existing block</button><button class="btn accent" id="saveAsNew" style="display:none">Save as a new block</button></div></div>
 </div>
 
 <script src="./quilt-planner-app.js"></script>

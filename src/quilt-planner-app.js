@@ -25,6 +25,26 @@ const uid = () => "p" + Math.random().toString(36).slice(2,9);
 const clone = x => JSON.parse(JSON.stringify(x));
 const piece = (points, fill, id=uid()) => ({id,points,fill});
 const cell = (r,c,rows,cols,fill) => piece([[c/cols,r/rows],[(c+1)/cols,r/rows],[(c+1)/cols,(r+1)/rows],[c/cols,(r+1)/rows]],fill);
+function calculateQuiltMeasurements(layout,block){
+ const fw=parseInches(block.finishedSize);
+ const fh=parseInches(block.finishedHeight||block.finishedSize);
+ const seam=parseInches(block.seamAllowance);
+ if(fw===null||fh===null||seam===null||fw<=0||fh<=0||seam<0||!layout)return null;
+ const sash=layout.sashing.enabled?Math.max(0,Number(layout.sashing.width)||0):0;
+ const border=layout.border.enabled?Math.max(0,Number(layout.border.width)||0):0;
+ const finishedWidth=layout.cols*fw+Math.max(0,layout.cols-1)*sash+border*2;
+ const finishedHeight=layout.rows*fh+Math.max(0,layout.rows-1)*sash+border*2;
+ return {finishedWidth,finishedHeight,unfinishedWidth:finishedWidth+2*seam,unfinishedHeight:finishedHeight+2*seam,
+  unfinishedBlockWidth:fw+2*seam,unfinishedBlockHeight:fh+2*seam,seam,blockWidth:fw,blockHeight:fh,
+  populated:layout.positions.filter(Boolean).length,positions:layout.rows*layout.cols};
+}
+function reflowBlockGeometry(block,oldRows,oldCols,newRows,newCols){
+ const pieces=block.pieces.map(p=>{
+  const points=p.points.map(([x,y])=>[x*oldCols/newCols,y*oldRows/newRows]);
+  return {...p,points:clipPolygonToBounds(points,{left:0,right:1,top:0,bottom:1})};
+ });
+ return pieces.filter(p=>p.points.length>=3&&polygonArea(p.points)>1e-8);
+}
 const tri = (r,c,rows,cols,fill,which) => {
   const x=c/cols,y=r/rows,w=1/cols,h=1/rows;
   return which==="down" ? piece([[x,y],[x+w,y],[x+w,y+h]],fill) : piece([[x,y],[x+w,y+h],[x,y+h]],fill);
@@ -212,7 +232,7 @@ function renderSvg(target,block,interactive=false){
  block.pieces.forEach(p=>{
   const el=document.createElementNS(ns,"polygon");el.setAttribute("points",p.points.map(([x,y])=>`${x*500},${y*500}`).join(" "));
   el.setAttribute("fill",p.fill);el.setAttribute("stroke",interactive&&p.id===selectedPiece?"#263940":"#fffdf8");el.setAttribute("stroke-width",interactive&&p.id===selectedPiece?"5":"2.5");el.setAttribute("stroke-linejoin","round");
-  if(interactive){el.style.cursor="pointer";el.addEventListener("click",e=>{e.stopPropagation();if(pieceDrag)return;selectedPiece=p.id;setColorInput(p.fill);$("selectionNote").textContent="Piece selected. Choose a color to recolor it.";render();});el.addEventListener("pointerdown",e=>beginPieceDrag(e,p,g));}
+  if(interactive){el.style.cursor="pointer";el.setAttribute("tabindex","0");el.setAttribute("role","button");el.setAttribute("aria-label","Quilt block piece");el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();selectedPiece=p.id;setColorInput(p.fill);$("selectionNote").textContent="Piece selected. Choose a color to recolor it.";render();}});el.addEventListener("click",e=>{e.stopPropagation();if(pieceDrag)return;selectedPiece=p.id;setColorInput(p.fill);$("selectionNote").textContent="Piece selected. Choose a color to recolor it.";render();});el.addEventListener("pointerdown",e=>beginPieceDrag(e,p,g));}
   g.appendChild(el);
  });
  if(interactive){
@@ -315,10 +335,8 @@ function updateMeasurements(){
  updateQuiltMeasurements();
 }
 function updateQuiltMeasurements(){
- const fw=parseInches(currentBlock.finishedSize);
- const fh=parseInches(currentBlock.finishedHeight||currentBlock.finishedSize);
- const seam=parseInches(currentBlock.seamAllowance);
- if(fw===null||fh===null||seam===null||fw<=0||fh<=0||seam<0){
+ const measurements=calculateQuiltMeasurements(quilt,currentBlock);
+ if(!measurements){
   $("quiltFinishedSize").textContent="Check block dimensions";
   $("quiltUnfinishedSize").textContent="Check block dimensions";
   $("quiltFinishedDetail").textContent="Enter valid finished width, height, and seam allowance.";
@@ -329,20 +347,17 @@ function updateQuiltMeasurements(){
  }
  const sashWidth=quilt.sashing.enabled?quilt.sashing.width:0;
  const borderWidth=quilt.border.enabled?quilt.border.width:0;
- const finishedW=quilt.cols*fw+Math.max(0,quilt.cols-1)*sashWidth+borderWidth*2;
- const finishedH=quilt.rows*fh+Math.max(0,quilt.rows-1)*sashWidth+borderWidth*2;
- const unfinishedW=finishedW+2*seam,unfinishedH=finishedH+2*seam;
- $("quiltFinishedSize").textContent=`${formatInches(finishedW)} × ${formatInches(finishedH)} in`;
- $("quiltUnfinishedSize").textContent=`${formatInches(unfinishedW)} × ${formatInches(unfinishedH)} in`;
+ $("quiltFinishedSize").textContent=`${formatInches(measurements.finishedWidth)} × ${formatInches(measurements.finishedHeight)} in`;
+ $("quiltUnfinishedSize").textContent=`${formatInches(measurements.unfinishedWidth)} × ${formatInches(measurements.unfinishedHeight)} in`;
  $("quiltFinishedDetail").textContent=[
   sashWidth?`${formatInches(sashWidth)} in finished sashing`:"",
   quilt.cornerstones.enabled?"cornerstones at sashing intersections":"",
   borderWidth?`${formatInches(borderWidth)} in finished border`:""
  ].filter(Boolean).join(" · ")||"No sashing or border";
- $("quiltUnfinishedDetail").textContent=`+ ${formatInches(seam)} in to each outer edge (${formatInches(2*seam)} in total per dimension)`;
- $("quiltBlockSize").textContent=`${formatInches(fw)} × ${formatInches(fh)} in finished`;
- $("quiltLayoutDetail").textContent=`${quilt.rows*quilt.cols} positions · ${quilt.positions.filter(Boolean).length} populated`;
- $("quiltMeasurementNote").textContent=`Finished block: ${formatInches(fw)} × ${formatInches(fh)} in. Unfinished block: ${formatInches(fw+2*seam)} × ${formatInches(fh+2*seam)} in. The outer seam allowance is added once to the finished quilt top.`;
+ $("quiltUnfinishedDetail").textContent=`+ ${formatInches(measurements.seam)} in to each outer edge (${formatInches(2*measurements.seam)} in total per dimension)`;
+ $("quiltBlockSize").textContent=`${formatInches(measurements.blockWidth)} × ${formatInches(measurements.blockHeight)} in finished`;
+ $("quiltLayoutDetail").textContent=`${measurements.positions} positions · ${measurements.populated} populated`;
+ $("quiltMeasurementNote").textContent=`Finished block: ${formatInches(measurements.blockWidth)} × ${formatInches(measurements.blockHeight)} in. Unfinished block: ${formatInches(measurements.unfinishedBlockWidth)} × ${formatInches(measurements.unfinishedBlockHeight)} in. The outer seam allowance is added once to the finished quilt top.`;
 }
 function parseInches(v){
  if(typeof v==="number")return v;let s=String(v).trim().replace(/″|"/g,"").replace(/½/g," 1/2").replace(/¼/g," 1/4").replace(/¾/g," 3/4").replace(/⅛/g," 1/8").replace(/⅜/g," 3/8").replace(/⅝/g," 5/8").replace(/⅞/g," 7/8").trim();
@@ -602,8 +617,10 @@ function renderQuilt(){
    }
    const hit=document.createElementNS(ns,"g");hit.classList.add("quilt-position");if(inst)hit.classList.add("occupied");if(index===quiltSelectedPosition)hit.classList.add("selected");
    const rect=document.createElementNS(ns,"rect");rect.setAttribute("x",x);rect.setAttribute("y",y);rect.setAttribute("width",cellW);rect.setAttribute("height",cellH);rect.setAttribute("fill","transparent");rect.setAttribute("stroke",index===quiltSelectedPosition?"#263940":"rgba(37,52,58,.16)");rect.setAttribute("stroke-width",index===quiltSelectedPosition?"5":"1");rect.setAttribute("pointer-events","all");
+   rect.setAttribute("tabindex","0");rect.setAttribute("role","button");rect.setAttribute("aria-label",`Quilt position ${r+1}, ${c+1}${inst?" occupied":" empty"}`);
    rect.onpointerdown=e=>beginQuiltBlockDrag(e,index);
    rect.onclick=()=>{if(suppressQuiltClick)return;quiltSelectedPosition=index;placeAtSelectedPosition();updateQuiltSelectionNote();renderQuilt();};
+   rect.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();rect.onclick();}};
    hit.appendChild(rect);svg.appendChild(hit);
   }
  }
@@ -671,10 +688,21 @@ function validateBlockDefinition(data){
  if(!data||data.format!==BLOCK_FORMAT||data.version!==BLOCK_VERSION)throw new Error(`Unsupported block file. Expected ${BLOCK_FORMAT} version ${BLOCK_VERSION}.`);
  const block=data.block;
  if(!block||typeof block!=="object"||!Number.isInteger(block.rows)||!Number.isInteger(block.cols)||block.rows<1||block.rows>24||block.cols<1||block.cols>24||!Array.isArray(block.pieces))throw new Error("The block file contains invalid block dimensions or pieces.");
- for(const part of block.pieces){
-  if(!part||!Array.isArray(part.points)||part.points.length<3||!/^#[0-9a-f]{6}$/i.test(part.fill)||part.points.some(point=>!Array.isArray(point)||point.length!==2||!point.every(Number.isFinite)||point.some(value=>value<0||value>1)))throw new Error("The block file contains invalid piece geometry or color.");
- }
+ validateBlockGeometry(block,"block file");
  return block;
+}
+function validateBlockGeometry(block,label="project"){
+ if(!block||typeof block!=="object"||!Number.isInteger(block.rows)||!Number.isInteger(block.cols)||block.rows<1||block.rows>24||block.cols<1||block.cols>24||!Array.isArray(block.pieces)){
+  throw new Error(`The ${label} contains invalid block dimensions or pieces.`);
+ }
+ if(block.finishedSize!==undefined&&parseInches(block.finishedSize)<=0)throw new Error(`The ${label} contains an invalid finished width.`);
+ if(block.finishedHeight!==undefined&&parseInches(block.finishedHeight)<=0)throw new Error(`The ${label} contains an invalid finished height.`);
+ if(block.seamAllowance!==undefined&&parseInches(block.seamAllowance)<0)throw new Error(`The ${label} contains an invalid seam allowance.`);
+ for(const part of block.pieces){
+  if(!part||!Array.isArray(part.points)||part.points.length<3||!/^#[0-9a-f]{6}$/i.test(part.fill)||part.points.some(point=>!Array.isArray(point)||point.length!==2||!point.every(Number.isFinite)||point.some(value=>value<0||value>1))){
+   throw new Error(`The ${label} contains invalid piece geometry or color.`);
+  }
+ }
 }
 function importBlockFile(event){
  const file=event.target.files&&event.target.files[0];if(!file)return;
@@ -721,17 +749,26 @@ function validateProjectData(data){
  if(data.format!==PROJECT_FORMAT)throw new Error("The selected file is not a supported Quilt Planner JSON project.");
  if(data.version!==PROJECT_VERSION)throw new Error(`Unsupported project format version: ${String(data.version)}. This app supports version ${PROJECT_VERSION}.`);
  if(!data.current||typeof data.current!== "object")throw new Error("The project is missing its current block.");
- if(!Number.isInteger(data.current.rows)||!Number.isInteger(data.current.cols)||data.current.rows<1||data.current.cols<1||data.current.rows>24||data.current.cols>24||!Array.isArray(data.current.pieces))throw new Error("The project contains an invalid block definition.");
- for(const block of data.custom||[]){
-  if(!block||typeof block!=="object"||!Number.isInteger(block.rows)||!Number.isInteger(block.cols)||!Array.isArray(block.pieces))throw new Error("The project contains invalid saved block data.");
+ validateBlockGeometry(data.current,"project");
+ if(!Array.isArray(data.custom))throw new Error("The project has invalid saved block data.");
+ for(const block of data.custom){
+  validateBlockGeometry(block,"project saved block data");
  }
  if(!data.quilt||typeof data.quilt!== "object")throw new Error("The project is missing quilt settings.");
  if(!Number.isInteger(data.quilt.rows)||!Number.isInteger(data.quilt.cols)||data.quilt.rows<1||data.quilt.cols<1||data.quilt.rows>20||data.quilt.cols>20)throw new Error("The project has invalid quilt row or column settings.");
  if(!Array.isArray(data.quilt.positions)||data.quilt.positions.length!==data.quilt.rows*data.quilt.cols)throw new Error("The project has an invalid quilt layout.");
- if(!Array.isArray(data.custom))throw new Error("The project has invalid saved block data.");
+ for(const settingName of ["sashing","cornerstones","border"]){
+  const setting=data.quilt[settingName];
+  if(setting!==undefined&&setting!==null&&(typeof setting!=="object"||Array.isArray(setting)))throw new Error(`The project has invalid ${settingName} settings.`);
+  if(setting?.width!==undefined&&(typeof setting.width!=="number"||!Number.isFinite(setting.width)||setting.width<0))throw new Error(`The project has invalid ${settingName} dimensions.`);
+  if(setting?.color!==undefined&&!/^#[0-9a-f]{6}$/i.test(setting.color))throw new Error(`The project has an invalid ${settingName} color.`);
+ }
  for(const position of data.quilt.positions){
   if(position!==null){
    if(typeof position!=="object"||!position.block||typeof position.block!=="object"||!Array.isArray(position.block.pieces))throw new Error("The project contains an invalid placed block.");
+   validateBlockGeometry(position.block,"project placed block");
+   if(position.rotation!==undefined&&!Number.isFinite(position.rotation))throw new Error("The project contains an invalid placed block rotation.");
+   if(position.mirror!==undefined&&typeof position.mirror!=="boolean")throw new Error("The project contains an invalid placed block mirror setting.");
   }
  }
  return true;
@@ -786,16 +823,14 @@ function resetPattern(){if(!currentBlock.source){if(!confirm("Clear this origina
 function changeGrid(){
  const r=Math.max(1,Math.min(24,Number($("gridRows").value)||8)),c=Math.max(1,Math.min(24,Number($("gridCols").value)||8));
  if(r===currentBlock.rows&&c===currentBlock.cols){syncFields();return;}
- const oldRows=currentBlock.rows,oldCols=currentBlock.cols,bounds={left:0,right:1,top:0,bottom:1};
- const resizedPieces=currentBlock.pieces.map(p=>{
-  const points=p.points.map(([x,y])=>[x*oldCols/c,y*oldRows/r]);
-  return {...p,points:clipPolygonToBounds(points,bounds)};
- });
- const clipped=resizedPieces.filter((p,i)=>currentBlock.pieces[i].points.some(([x,y])=>x*oldCols/c>1+1e-8||y*oldRows/r>1+1e-8)).length;
- const removed=resizedPieces.filter(p=>p.points.length<3||polygonArea(p.points)<1e-8).length;
+ const oldRows=currentBlock.rows,oldCols=currentBlock.cols;
+ const reflowed=reflowBlockGeometry(currentBlock,oldRows,oldCols,r,c);
+ const reflowedIds=new Set(reflowed.map(p=>p.id));
+ const clipped=currentBlock.pieces.filter(p=>reflowedIds.has(p.id)&&(r<oldRows||c<oldCols)&&p.points.some(([x,y])=>x*oldCols/c>1+1e-8||y*oldRows/r>1+1e-8)).length;
+ const removed=currentBlock.pieces.filter(p=>!reflowedIds.has(p.id)).length;
  if(clipped>0&&!confirm(`Resize from ${oldRows} × ${oldCols} to ${r} × ${c}? Existing pieces will be resized to the new grid spacing. This will clip ${clipped} piece(s)${removed?` and delete ${removed} with no remaining area`:""} from the bottom/right edges. You can undo this change.`)){syncFields();return;}
  snapshot();
- currentBlock.pieces=resizedPieces.filter(p=>p.points.length>=3&&polygonArea(p.points)>1e-8);
+ currentBlock.pieces=reflowed;
  currentBlock.rows=r;currentBlock.cols=c;selectedPiece=null;rectangleStart=null;rectangleHover=null;syncFields();render();autosave();
 }
 function rotate(){snapshot();currentBlock.rotation=((currentBlock.rotation||0)+90)%360;render();autosave();}
@@ -827,6 +862,7 @@ function switchWorkspace(mode){
  $("blockWorkspace").hidden=!blockMode;$("quiltWorkspace").hidden=blockMode;
  $("blockHeaderActions").hidden=!blockMode;$("quiltHeaderActions").hidden=blockMode;
  $("blockNav").classList.toggle("active",blockMode);$("quiltNav").classList.toggle("active",!blockMode);
+ $("blockNav").setAttribute("aria-pressed",String(blockMode));$("quiltNav").setAttribute("aria-pressed",String(!blockMode));
  if(!blockMode){renderQuiltLibrary();renderQuiltCategories();renderQuilt();}
 }
 function bindQuilt(){
@@ -904,7 +940,36 @@ function bind(){
   else if(e.key.toLowerCase()==="v"&&window.__pieceClipboard){e.preventDefault();pasteSelectedPiece();}
  });
 }
+function probeBrowserStorage(){
+ try{
+  const key="quiltPlanner.storageTest";
+  localStorage.setItem(key,"1");
+  localStorage.removeItem(key);
+  return true;
+ }catch{
+  $("saveStatus").textContent="Browser storage unavailable";
+  return false;
+ }
+}
+function auditBuiltInBlocks(){
+ return patterns.map(block=>{
+  try{validateBlockGeometry(block,`built-in block ${block.name}`);return {name:block.name,valid:true};}
+  catch(error){return {name:block.name,valid:false,error:error.message};}
+ });
+}
+window.QuiltPlannerAPI=Object.freeze({
+ parseInches,
+ formatInches,
+ calculateQuiltMeasurements,
+ reflowBlockGeometry,
+ validateBlockDefinition,
+ validateProjectData,
+ auditBuiltInBlocks,
+ clipPolygonToBounds,
+ polygonArea
+});
 function init(){
+ probeBrowserStorage();
  recent=getRecent();currentBlock=loadSaved();if(!currentBlock.rows)currentBlock=clone(patterns[0]);
  if(!currentBlock.finishedHeight)currentBlock.finishedHeight=currentBlock.finishedSize||"12";
  try{const storedQuilt=JSON.parse(localStorage.getItem(STORE_KEY)||"{}").quilt;if(storedQuilt&&storedQuilt.rows&&storedQuilt.cols){const saved={...storedQuilt};delete saved.fill;const normalized=blankQuilt();quilt={...normalized,...saved,positions:Array(saved.rows*saved.cols).fill(null),sashing:{...normalized.sashing,...saved.sashing},cornerstones:{...normalized.cornerstones,...saved.cornerstones},border:{...normalized.border,...saved.border}};(saved.positions||[]).slice(0,quilt.positions.length).forEach((v,i)=>quilt.positions[i]=v);}}catch{}

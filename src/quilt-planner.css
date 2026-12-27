@@ -30,6 +30,8 @@ button{cursor:pointer}
 .nav-item.locked{opacity:.45;cursor:default}
 .nav-item.clickable{cursor:pointer}
 .nav-item.clickable:hover{color:var(--olive-dark)}
+.nav-item{border:0;background:transparent;font:inherit}
+.nav-item:focus-visible,.btn:focus-visible,.tool-btn:focus-visible,.chip:focus-visible,.library-card:focus-visible,.swatch:focus-visible,.custom-item button:focus-visible{outline:3px solid #aebc98;outline-offset:2px}
 [hidden]{display:none!important}
 .quilt-main{grid-template-columns:260px minmax(420px,1fr) 290px}
 .quilt-main .workspace{min-height:650px}
