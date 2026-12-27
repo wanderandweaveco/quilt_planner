@@ -1,8 +1,9 @@
 # Quilt Planner --- Product Specification
 
-**Status:** Initial product specification\
-**Version:** 1.0\
+**Status:** Updated product specification\
+**Version:** 1.2\
 **Date:** 2026-12-26\
+**Change note:** Clarifies grid-cell geometry reflow and alignment when construction-grid dimensions change.\
 **Project type:** Standalone, browser-based quilt design application
 
 ## 1. Product vision
@@ -71,7 +72,32 @@ quarter-square-triangle arrangements. - Diamonds and other grid-aligned
 geometric pieces.
 
 Users should be able to subdivide individual grid cells or regions.
-Support unequal section dimensions where practical.
+Support unequal section dimensions where practical. The block's width and
+height are independent dimensions: blocks are not required to be square.
+The grid row and column counts are independent, and the design surface
+must preserve the block's actual aspect ratio.
+
+#### 4.1.1 Changing the construction grid
+
+Changing the row or column count must preserve the top-left origin and
+apply grid-size changes from the bottom and right edges. Store geometry
+in grid-cell coordinates and reflow it against the new grid dimensions so
+existing pieces and later edits use the same grid spacing:
+
+- Increasing the row count adds grid space at the bottom.
+- Decreasing the row count removes grid space from the bottom.
+- Increasing the column count adds grid space at the right.
+- Decreasing the column count removes grid space from the right.
+- Existing geometry retains its grid-cell coordinates and is resized to
+  align with the updated grid lines; do not recenter it.
+- Geometry extending beyond a reduced boundary is clipped to the new
+  boundary; pieces with no remaining area are deleted.
+- The change must be previewed or otherwise clearly communicated before
+  destructive clipping/deletion is committed, with undo available.
+
+The implementation must use one consistent coordinate system for the
+piece geometry, grid lines, hit testing, and rendering. Resizing the grid
+must not leave pieces visually misaligned with grid lines.
 
 ### 4.2 Editing pieces
 
@@ -89,6 +115,30 @@ design.
 The initial release does not require freeform drawing, curves, or
 appliqué. Keep the data model extensible enough to support custom shapes
 and appliqué in a future version.
+
+#### 4.2.1 Drawing-tool feedback
+
+For tools that create a shape by defining two points (including the
+rectangle tool), use a two-click interaction:
+
+1. The first click establishes the starting corner/point.
+2. While the pointer moves, show a live outline/preview snapped to the
+   construction grid and following the pointer.
+3. The second click commits the shape and removes the temporary preview.
+4. Escape or tool change cancels the in-progress shape without adding it.
+
+The preview must be visually distinct from committed pieces, remain
+visible while drawing, and not obstruct pointer interaction.
+
+#### 4.2.2 Selecting, copying, pasting, and moving pieces
+
+A copied piece must preserve its shape, size, orientation, and color.
+Pasting creates a separate selectable piece, offset enough to make the
+duplicate visible. The pasted piece must be draggable to a new position
+using pointer interaction, with movement snapped to the grid. It must
+remain independently selectable, editable, and undoable. Keyboard
+shortcuts must work on the selected piece and must not be intercepted
+while the user is typing in a text or numeric input.
 
 ### 4.3 Classic block library
 
@@ -108,6 +158,18 @@ Suggested starter collection:
 
 The exact final selection may be adjusted during implementation to
 ensure every included block is correctly constructed and editable.
+
+Before release, audit every built-in block against a reliable,
+recognizable reference construction. Validate its name, piece layout,
+proportions, symmetry/orientation, and intended aspect ratio. Do not
+assume every traditional block is square; record width-to-height
+proportions where the traditional design calls for a rectangle. Correct
+incorrect patterns rather than preserving them for consistency with an
+earlier prototype. If a block name has multiple established variants or
+the intended construction cannot be determined confidently, pause and
+ask the user to choose/clarify the intended version before finalizing it.
+The library must be tested as editable geometry, not just judged by its
+thumbnail.
 
 Users must be able to customize a library block without changing the
 original library definition. They should also be able to save their own
@@ -252,6 +314,27 @@ a later release can calculate piece cutting dimensions.
 
 ## 8. Saving, project files, and export
 
+### 8.0 Saving named custom blocks
+
+Each saved custom block must have a stable unique internal identifier
+that is separate from its display name. Reopening a saved block and
+saving edits must update the existing block record and preserve the
+latest geometry, colors, dimensions, and metadata; it must not silently
+create or restore a stale copy.
+
+When the user saves a block using a name that already exists in their
+collection, show a clear confirmation dialog with two explicit choices:
+
+- **Overwrite existing block:** replace the saved block with the current
+  design while retaining its identity.
+- **Save as a new block:** keep the existing block and save a separate
+  copy, prompting for a distinct name if needed.
+
+Also provide Cancel. Never silently overwrite or silently create a
+second same-named block. The dialog must identify the existing block by
+name. Saving must complete only after the user's choice, and the
+collection should refresh to show the saved version.
+
 ### 8.1 Automatic browser saving
 
 Automatically save work in browser-local storage as the user works. The
@@ -292,6 +375,17 @@ Ctrl/Cmd+Z: Undo. - Ctrl/Cmd+Shift+Z (and, where conventional,
 Ctrl/Cmd+Y): Redo. - Ctrl/Cmd+C: Copy. - Ctrl/Cmd+V: Paste.
 
 Shortcuts must not interfere with normal text entry in inputs.
+
+### 9.1 Block editor workspace layout
+
+Keep the block design canvas/editor visible and stationary within the
+available application workspace while the surrounding tool/settings
+panels scroll independently. The left and right sidebars must each be
+independently scrollable as needed; scrolling controls must not move the
+canvas out of view. On shorter browser windows, the editor should remain
+usable without requiring the user to repeatedly scroll the entire page
+between controls and the design. Avoid overlapping or hiding essential
+canvas controls at supported desktop sizes.
 
 ## 10. Visual design and interface theme
 
@@ -350,12 +444,15 @@ The underlying data model should remain extensible where practical.
 -   Create the standalone application shell and light interface theme.
 -   Implement the SVG-based design workspace.
 -   Implement adjustable snapping grids and supported geometric
-    subdivisions.
+    subdivisions, including bottom/right anchored grid resizing.
 -   Implement editable block geometry.
 -   Implement the starter block library.
 -   Implement color selection, colors in design, and recently used
     colors.
--   Implement block save/reuse and independent block editing.
+-   Implement block save/reuse, overwrite-versus-save-as-new confirmation, and independent block editing.
+-   Implement independently scrollable side panels with a fixed, visible design canvas.
+-   Implement live shape previews and draggable copy/paste pieces.
+-   Audit and correct all built-in block constructions, including non-square blocks.
 
 ### Phase 2 --- Quilt assembly
 
@@ -411,22 +508,50 @@ The initial release is ready for practical use when a user can:
 18. Have work autosaved locally.
 19. Download and reopen a project file.
 20. Export a PNG of the quilt design.
+21. Keep the block canvas visible while either side panel scrolls independently.
+22. See a live grid-snapped outline while drawing a rectangle and commit/cancel it as specified.
+23. Copy and paste a piece, then drag the pasted copy to a new grid-aligned position.
+24. Change grid dimensions while preserving top-left anchored geometry and keeping all remaining pieces aligned to the grid; confirm clipping/deletion at reduced edges and undo it.
+25. Reopen a saved custom block, edit it, save it, and reopen it with all latest edits intact.
+26. Receive an explicit overwrite/save-as-new/cancel choice when saving under an existing name.
+27. Use built-in blocks whose geometry and proportions have been reviewed and validated, including rectangular designs where appropriate.
 
 ## 15. Open implementation details
 
-These are intentionally left for implementation planning rather than
-treated as settled product requirements: - Exact grid limits and
-supported subdivision operations. - Exact behavior when changing a grid
-after pieces have been created. - Whether rectangular finished blocks
-are included in the first release. - Exact starter-block geometry and
-final library selection. - Detailed rules for sashing/cornerstone
-placement and border measurement. - Undo-history persistence across
-browser sessions. - Project-file extension and schema details. - Browser
-compatibility targets.
+The following remain implementation decisions: - Exact grid limits and
+supported subdivision operations. - Exact starter-block references and
+any variant choices that require user clarification. - Detailed rules
+for sashing/cornerstone placement and border measurement. -
+Undo-history persistence across browser sessions. - Project-file
+extension and schema details. - Browser compatibility targets.
 
-Resolve these details while implementing, preserving the product
-decisions above. If a choice materially changes the user experience or
-measurement results, document it before proceeding.
+The following decisions are now settled and must not be treated as open
+questions: - Blocks may be rectangular; width and height are independent.
+- Grid resizing is anchored at the top-left, adding/removing space at
+the bottom and right and clipping/deleting geometry outside reduced
+bounds. - The canvas remains visible while side panels scroll
+independently. - Rectangle drawing uses a live two-click preview. -
+Pasted pieces can be dragged. - Saving an existing block name prompts
+the user to overwrite, save as new, or cancel.
+
+If a built-in block's traditional construction or variant is ambiguous,
+ask the user rather than guessing. Document any other decision that
+materially changes the user experience or measurement results before
+proceeding.
+
+------------------------------------------------------------------------
+
+## 16. Revision history
+
+- **Version 1.2 (2026-12-26):** Clarified that existing block geometry
+  reflows in grid-cell coordinates when row or column counts change, so
+  resized pieces and subsequent edits remain aligned with the new grid.
+- **Version 1.1 (2026-12-26):** Added fixed-canvas/independent-sidebar
+  scrolling; reliable custom-block update behavior and duplicate-name
+  confirmation; live rectangle preview; draggable pasted pieces; a
+  built-in block accuracy audit with user clarification for ambiguous
+  variants; explicit support for non-square block proportions; and
+  top-left anchored grid resizing with bottom/right clipping and undo.
 
 ------------------------------------------------------------------------
 
